@@ -1,7 +1,11 @@
 """Tests for IETF list styles."""
 
 import tempfile
+from enum import Enum
 from unittest.mock import MagicMock, patch
+
+import pytest
+from mailman.interfaces.mailinglist import DMARCMitigateAction
 
 from mailman_ietf_styles.styles.ietf import (
     DEFAULT_ALLOWLIST_FQDN,
@@ -9,6 +13,7 @@ from mailman_ietf_styles.styles.ietf import (
     IETFDefaultStyle,
     _add_global_allowlist,
     _get_allowlist_address,
+    _set_dmarc_defer_to_mta,
 )
 
 
@@ -82,6 +87,29 @@ def test_get_allowlist_address_no_config_file(mock_config):
     assert _get_allowlist_address() == DEFAULT_ALLOWLIST_FQDN
 
 
+# Upstream Mailman's enum, which lacks the fork's defer_to_mta.
+class _UpstreamDMARCMitigateAction(Enum):
+    no_mitigation = 0
+    munge_from = 1
+    wrap_message = 2
+    reject = 3
+    discard = 4
+
+
+def test_set_dmarc_defer_to_mta():
+    mlist = _mock_list()
+    _set_dmarc_defer_to_mta(mlist)
+    assert mlist.dmarc_mitigate_action is DMARCMitigateAction.defer_to_mta
+    assert mlist.dmarc_mitigate_action.value == 5
+
+
+@patch('mailman_ietf_styles.styles.ietf.DMARCMitigateAction', _UpstreamDMARCMitigateAction)
+def test_set_dmarc_defer_to_mta_requires_fork():
+    mlist = _mock_list()
+    with pytest.raises(KeyError, match='defer_to_mta'):
+        _set_dmarc_defer_to_mta(mlist)
+
+
 @patch('mailman_ietf_styles.styles.ietf._legacy_default')
 @patch('mailman_ietf_styles.styles.ietf.config')
 def test_default_style_calls_legacy_then_adds_allowlist(mock_config, mock_legacy):
@@ -91,6 +119,7 @@ def test_default_style_calls_legacy_then_adds_allowlist(mock_config, mock_legacy
     IETFDefaultStyle().apply(mlist)
     mock_legacy.apply.assert_called_once_with(mlist)
     assert DEFAULT_ALLOWLIST_FQDN in mlist.accept_these_nonmembers
+    assert mlist.dmarc_mitigate_action is DMARCMitigateAction.defer_to_mta
 
 
 @patch('mailman_ietf_styles.styles.ietf._legacy_announce')
@@ -99,6 +128,7 @@ def test_announce_style_calls_legacy_no_allowlist(mock_legacy):
     IETFAnnounceStyle().apply(mlist)
     mock_legacy.apply.assert_called_once_with(mlist)
     assert DEFAULT_ALLOWLIST_FQDN not in mlist.accept_these_nonmembers
+    assert mlist.dmarc_mitigate_action is DMARCMitigateAction.defer_to_mta
 
 
 def test_style_names():

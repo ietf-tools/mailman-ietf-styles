@@ -1,15 +1,17 @@
 [project]
 name = "mailman-ietf-styles"
-version = "1.0.1"
+version = "1.1.0"
 description = "IETF list styles for Mailman 3"
 readme = "README.md"
 license = { text = "BSD-3-Clause" }
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 authors = [
     { name = "IETF Tools Team" },
 ]
 dependencies = [
-    "mailman>=3.3.9",
+    # The ietf-tools fork adds DMARCMitigateAction.defer_to_mta, which the
+    # styles set.  Pinned to a main commit: no fork tag includes it yet.
+    "mailman @ git+https://github.com/ietf-tools/mailman.git@3db88be2c7a3084ebd50a4f2e2153313bb98595d",
     "zope.interface>=5.0",
 ]
 
