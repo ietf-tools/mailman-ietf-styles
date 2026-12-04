@@ -3,6 +3,7 @@
 import configparser
 
 from mailman.config import config
+from mailman.interfaces.mailinglist import DMARCMitigateAction
 from mailman.interfaces.styles import IStyle
 
 # "Legacy" is upstream Mailman's naming (from the 2->3 migration), not a
@@ -52,24 +53,43 @@ def _add_global_allowlist(mailing_list):
         mailing_list.accept_these_nonmembers.append(address)
 
 
+def _set_dmarc_defer_to_mta(mailing_list):
+    """Leave DMARC mitigation to the MTA.
+
+    ``defer_to_mta`` (value 5) exists only in the ietf-tools Mailman fork, so
+    it is looked up by name at apply time rather than at import time.
+    """
+    mailing_list.dmarc_mitigate_action = DMARCMitigateAction['defer_to_mta']
+
+
 @implementer(IStyle)
 class IETFDefaultStyle:
-    """IETF discussion list: default settings + global allowlist."""
+    """IETF discussion list: default settings + global allowlist + DMARC
+    mitigation deferred to the MTA."""
 
     name = 'ietf-default'
-    description = 'IETF discussion list with global allowlist for cross-posting.'
+    description = (
+        'IETF discussion list with global allowlist for cross-posting '
+        'and DMARC mitigation deferred to the MTA.'
+    )
 
     def apply(self, mailing_list):
         _legacy_default.apply(mailing_list)
         _add_global_allowlist(mailing_list)
+        _set_dmarc_defer_to_mta(mailing_list)
 
 
 @implementer(IStyle)
 class IETFAnnounceStyle:
-    """IETF announce list: announce settings, NO global allowlist."""
+    """IETF announce list: announce settings + DMARC mitigation deferred to
+    the MTA, NO global allowlist."""
 
     name = 'ietf-announce'
-    description = 'IETF announce-only list (no global allowlist).'
+    description = (
+        'IETF announce-only list (no global allowlist) with DMARC '
+        'mitigation deferred to the MTA.'
+    )
 
     def apply(self, mailing_list):
         _legacy_announce.apply(mailing_list)
+        _set_dmarc_defer_to_mta(mailing_list)
